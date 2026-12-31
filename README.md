@@ -3,7 +3,7 @@
 Latest Docker image:
 
 ```
-weisburd/hipstr-bw2@sha256:66883023e5186bfcbe733add690bf65037ec495c45d6066eb3db181254bf88d5
+weisburd/hipstr-bw2@sha256:ba66dda1bbfe9cbe4ff022c1af5d912ce9ecfa7ff62abbd4afa52f5775db028f
 ```
 
 # HipSTR-bw2
