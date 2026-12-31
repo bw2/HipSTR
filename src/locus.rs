@@ -71,6 +71,9 @@ pub enum StutterSource {
 pub struct LocusOptions {
     pub verbosity: Verbosity,
     pub max_repeat_length: i32,
+    /// Wider loci are skipped, except if it's 0
+    pub max_locus_width_in_read_lengths: f64,
+    pub read_length: i32,
     pub min_reads: usize,
     pub remove_duplicates: bool,
     pub mate_rules: MateRules,
@@ -95,6 +98,8 @@ pub struct LocusOptions {
 #[derive(Default, Clone, Copy)]
 pub struct LocusCounts {
     pub too_long: i32,
+    /// Loci that are too wide for the read length
+    pub too_wide: i32,
     pub too_many_reads: i32,
     pub too_few_reads: i32,
     pub missing_model: i32,
@@ -182,6 +187,7 @@ impl LocusTimes {
 impl LocusCounts {
     pub fn add(&mut self, other: &LocusCounts) {
         self.too_long += other.too_long;
+        self.too_wide += other.too_wide;
         self.too_many_reads += other.too_many_reads;
         self.too_few_reads += other.too_few_reads;
         self.missing_model += other.missing_model;
@@ -257,6 +263,16 @@ impl<'a> LocusProcessor<'a> {
                 "Skipping region as the reference allele length exceeds the threshold ({length} vs {})\nYou can increase this \
                  threshold using the --max-str-len option\n",
                 options.max_repeat_length
+            ));
+            return output;
+        }
+        let max_width = options.max_locus_width_in_read_lengths;
+        if max_width > 0.0 && length as f64 > max_width * options.read_length as f64 {
+            output.counts.too_wide = 1;
+            log.full(format_args!(
+                "Skipping region as its width ({length} bp) is more than {max_width} times the read length ({} bp)\nYou can \
+                 change this threshold using the --max-locus-width-in-read-lengths option\n",
+                options.read_length
             ));
             return output;
         }

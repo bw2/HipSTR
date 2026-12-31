@@ -109,6 +109,24 @@ fn weak_genotypes_are_flagged() {
 }
 
 #[test]
+fn loci_wider_than_the_reads_are_skipped() {
+    // The reads are 150 bp long
+    let regions = Path::new(env!("CARGO_TARGET_TMPDIR")).join("wide_regions.bed");
+    std::fs::write(&regions, "chr1\t23346\t23495\t2\t75\t150_bp\nchr1\t23346\t23496\t2\t75.5\t151_bp\n").unwrap();
+    let num_skipped = |name: &str, arguments: &[&str]| {
+        let arguments = [&["--regions", regions.to_str().unwrap(), "--max-str-len", "1000"], arguments].concat();
+        let log = read(run(name, &arguments).join("log.txt"));
+        log.lines().filter(|line| line.starts_with("Skipping region as its width")).count()
+    };
+    assert_eq!(num_skipped("default_width", &[]), 1);
+    assert_eq!(num_skipped("default_width_3_threads", &["--threads", "3"]), 1);
+    assert_eq!(num_skipped("narrow", &["--max-locus-width-in-read-lengths", "0.9"]), 2);
+    assert_eq!(num_skipped("wide", &["--max-locus-width-in-read-lengths", "1.1"]), 0);
+    assert_eq!(num_skipped("any_width", &["--max-locus-width-in-read-lengths", "0"]), 0);
+    assert_eq!(num_skipped("original_width", &["--original-defaults"]), 0);
+}
+
+#[test]
 fn loci_with_repetitive_flanks_are_genotyped() {
     assert!(
         !sample_fields(&run_with_original_defaults("repetitive_flank_skipped", &[])).contains_key("repetitive_flank")

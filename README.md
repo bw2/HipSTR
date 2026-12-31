@@ -41,9 +41,10 @@ This creates `target/release/HipSTR`. The Docker image has HipSTR, samtools and 
            --log log.txt \
            --threads 8
 
-`HipSTR --help` lists all options. They are the same as in HipSTR v0.7, plus `--threads` and `--original-defaults`, so its
-[documentation](https://hipstr-tool.github.io/HipSTR) also applies to this port, except for the differences below. Region files
-for several genomes are [available from the authors of HipSTR](https://github.com/HipSTR-Tool/HipSTR-references).
+`HipSTR --help` lists all options. They are the same as in HipSTR v0.7, plus `--threads`, `--original-defaults` and
+`--max-locus-width-in-read-lengths`, so its [documentation](https://hipstr-tool.github.io/HipSTR) also applies to this port,
+except for the differences below. Region files for several genomes are
+[available from the authors of HipSTR](https://github.com/HipSTR-Tool/HipSTR-references).
 
 `VizAln` and `VizAlnPdf` show the alignments in a `--viz-out` file, and `scripts` has filters for HipSTR's VCFs. They are unchanged from
 HipSTR v0.7.
@@ -62,6 +63,7 @@ system's limit for open files (`ulimit -Hn`).
 | Reads with an indel next to the STR (`--max-flank-indel`) | Genotypes are removed if there are more than 15% | Genotypes are kept |
 | `FILTER` field of each sample | Only with `--output-filters` | Always |
 | Weak genotypes | Not marked | Flagged in the `FILTER` field, see below |
+| STRs that are wider than the reads (`--max-locus-width-in-read-lengths`) | Genotyped, if `--max-str-len` allows it | Skipped, as no read can span them |
 | Loci with a repetitive sequence next to the STR | Skipped | Genotyped and flagged |
 | Samples with an indel in the sequence that is assembled from the reads next to the STR | Not genotyped | Genotyped and flagged |
 | Read groups in the headers of the `--pass-bam` and `--filt-bam` files | Only those of the first input file | Those of all input files. If files have the same ID for different read groups, they get new IDs |
@@ -92,7 +94,8 @@ and 43% at 10x.
 
 This is the accuracy at 13,501 STRs on chromosome 20 where the HG002 genome differs from the reference, according to the truth set
 of [str-truth-set-v2](https://github.com/broadinstitute/str-truth-set-v2). A genotype counts as exact if both allele lengths are
-right. All runs used the default stutter model and `--max-str-len 1000000`.
+right. All runs used the default stutter model, `--max-str-len 1000000` and no limit in read lengths
+(`--max-locus-width-in-read-lengths 0`).
 
 | Genotypes | 34x: number | 34x: exact | 10x: number | 10x: exact |
 |:---|---:|---:|---:|---:|

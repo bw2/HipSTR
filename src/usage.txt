@@ -87,8 +87,9 @@ Other optional parameters:
 	--original-defaults                   	Give exactly the same results as version 0.7 of the C++ program: --min-reads 100,
 	                                      	 --max-flank-indel 0.15 (both can still be changed), no FILTER field without
 	                                      	 --output-filters, no flags for weak genotypes, no loci without a stutter model of
-	                                      	 their own, no loci with a repeated 15-mer in the sequence next to the STR, and no
-	                                      	 samples with an indel in that sequence
+	                                      	 their own, no loci with a repeated 15-mer in the sequence next to the STR, no
+	                                      	 samples with an indel in that sequence, and --max-locus-width-in-read-lengths 0
+	                                      	 (can also be changed)
 	--def-stutter-model                   	For each locus, use a stutter model with PGEOM=0.95 and UP=DOWN=0.05 for in-frame
 	                                      	 artifacts and PGEOM=0.95 and UP=DOWN=0.01 for out-of-frame artifacts
 	--chrom              <chrom>          	Only consider STRs on this chromosome
@@ -97,6 +98,11 @@ Other optional parameters:
 	--min-reads          <num_reads>      	Minimum total reads required to genotype a locus (Default = 1)
 	--max-reads          <num_reads>      	Skip a locus if it has more than NUM_READS reads (Default = 1000000)
 	--max-str-len        <max_bp>         	Only genotype STRs in the provided BED file with length <= MAX_BP (Default = 100)
+	--max-locus-width-in-read-lengths <num>
+	                                      	Skip STRs that are wider than this many times the read length, which is that of the
+	                                      	 longest of the first 1,000 reads of each file. A read can't span an STR that is
+	                                      	 wider than itself. Use 0 for no limit (Default = 1). STRs above --max-str-len are
+	                                      	 skipped in any case
 	--10x-bams                            	Phase STRs with the HP tags of 10X Genomics BAM files instead of --snp-vcf
 	--fam <fam_file>                      	FAM file containing pedigree information for samples of interest. Use the pedigree
 	                                      	  information to filter SNPs prior to phasing STRs (Default = use all SNPs)

@@ -46,6 +46,7 @@ pub struct Options {
     pub filt_bam: String,
     pub visualization: String,
     pub max_repeat_length: i32,
+    pub max_locus_width_in_read_lengths: Option<f64>,
     pub use_10x_tags: bool,
     pub hide_all_reads: bool,
     pub hide_most_likely_all_reads: bool,
@@ -99,6 +100,7 @@ impl Default for Options {
             filt_bam: empty(),
             visualization: empty(),
             max_repeat_length: 100,
+            max_locus_width_in_read_lengths: None,
             use_10x_tags: false,
             hide_all_reads: false,
             hide_most_likely_all_reads: false,
@@ -145,11 +147,12 @@ mod getopt {
     }
 }
 
-/// Stands for an option without a short name
+// These stand for options without a short name
 const THREADS: u8 = 1;
+const MAX_LOCUS_WIDTH: u8 = 2;
 
 /// The short and long names of the options that have a value.
-const VALUE_OPTIONS: [(u8, &str); 31] = [
+const VALUE_OPTIONS: [(u8, &str); 32] = [
     (b'b', "bams"),
     (b'B', "bam-files"),
     (b'c', "chrom"),
@@ -181,6 +184,7 @@ const VALUE_OPTIONS: [(u8, &str); 31] = [
     (b'y', "filt-bam"),
     (b'z', "viz-out"),
     (THREADS, "threads"),
+    (MAX_LOCUS_WIDTH, "max-locus-width-in-read-lengths"),
 ];
 
 const FLAG_OPTIONS: [&str; 19] = [
@@ -371,6 +375,13 @@ impl Options {
                 if self.num_threads < 1 {
                     die("--threads must be greater than 0");
                 }
+            }
+            MAX_LOCUS_WIDTH => {
+                let max_width = atof(value);
+                if max_width.is_nan() || max_width < 0.0 {
+                    die("--max-locus-width-in-read-lengths must be a positive number, or 0 for no limit");
+                }
+                self.max_locus_width_in_read_lengths = Some(max_width);
             }
             b'?' => die("Unrecognized command line option"),
             // -e and -k are accepted by the parser, but have no meaning

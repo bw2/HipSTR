@@ -383,6 +383,37 @@ impl AlignmentFile {
         }
     }
 
+    /// The length of the longest of the first 1,000 reads, or 0 if there are no reads. Secondary and supplementary alignments
+    /// don't count. This has to be called before the first region is set.
+    pub fn read_length(&mut self) -> i32 {
+        const NUM_READS: usize = 1000;
+        let record = Record::new();
+        let (mut num_reads, mut longest) = (0, 0);
+        while num_reads < NUM_READS {
+            // SAFETY: the file, the header and the record are valid
+            let status = unsafe { sys::sam_read1(self.file.as_ptr(), self.header.header.as_ptr(), record.0.as_ptr()) };
+            self.check_status(status);
+            if status < 0 {
+                break;
+            }
+            if !record.has_flag(sys::BAM_FSECONDARY | sys::BAM_FSUPPLEMENTARY) {
+                num_reads += 1;
+                longest = longest.max(record.length());
+            }
+        }
+        longest
+    }
+
+    /// Exits if htslib couldn't read an alignment. At the end of the file or region, the status is -1.
+    fn check_status(&self, status: libc::c_int) {
+        if status < -1 {
+            die(&format!(
+                "Invalid record encountered in {}. Please ensure the BAM/CRAM is not truncated and is properly formatted",
+                self.path
+            ));
+        }
+    }
+
     /// Starts reading the alignments that overlap a 0-based region without its end position.
     pub fn set_region(&mut self, sequence_id: i32, start: i32, end: i32) {
         // Starting a new stretch means decompressing data from up to this many bp before the region
@@ -436,12 +467,7 @@ impl AlignmentFile {
                 self.file.as_ptr() as *mut libc::c_void,
             )
         };
-        if status < -1 {
-            die(&format!(
-                "Invalid record encountered in {}. Please ensure the BAM/CRAM is not truncated and is properly formatted",
-                self.path
-            ));
-        }
+        self.check_status(status);
         if status < 0 {
             self.free_iterator();
             return None;

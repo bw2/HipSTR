@@ -321,6 +321,11 @@ impl MultiReader {
         self.merged_header.as_ref().unwrap_or(self.header())
     }
 
+    /// The length of the longest of the first 1,000 reads of each file. This has to be called before the first region is set.
+    pub fn read_length(&mut self) -> i32 {
+        self.files.iter_mut().map(AlignmentFile::read_length).max().unwrap()
+    }
+
     pub fn set_region(&mut self, chrom: &str, start: i32, end: i32) {
         self.region = (chrom.to_string(), start, end);
         self.current = 0;

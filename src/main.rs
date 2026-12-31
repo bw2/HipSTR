@@ -363,7 +363,7 @@ fn main() {
     allow_open_files(&options, &bam_paths);
     // HipSTR v0.7 copies the header of the first file
     let adapts_header = !options.original_defaults && (!options.pass_bam.is_empty() || !options.filt_bam.is_empty());
-    let reader = MultiReader::new(&bam_paths, &options.fasta, adapts_header);
+    let mut reader = MultiReader::new(&bam_paths, &options.fasta, adapts_header);
     let (read_groups, all_samples) = find_read_groups(&options, &reader, &bam_paths, &mut log);
     log_file.write(&mut log);
 
@@ -451,9 +451,13 @@ fn main() {
     let vcf = vcf_file.map(|file| {
         VcfWriter::new(file, &vcf_header(&fasta, &options.fasta, &command, &output_samples, &output_options))
     });
+    let max_locus_width_in_read_lengths =
+        options.max_locus_width_in_read_lengths.unwrap_or(if options.original_defaults { 0.0 } else { 1.0 });
     let locus_options = LocusOptions {
         verbosity,
         max_repeat_length: options.max_repeat_length,
+        max_locus_width_in_read_lengths,
+        read_length: if max_locus_width_in_read_lengths > 0.0 { reader.read_length() } else { 0 },
         min_reads,
         remove_duplicates: !options.keep_duplicates,
         mate_rules: MateRules {
@@ -606,6 +610,13 @@ fn write_summary(outputs: &Outputs, log: &mut Log) {
             "Skipped {} loci whose lengths were above the maximum threshold.\n\t If this is a sizeable portion of your loci, see \
              the --max-str-len command line option\n",
             counts.too_long
+        ));
+    }
+    if counts.too_wide != 0 {
+        log.full(format_args!(
+            "Skipped {} loci that are too wide for the read length.\n\t If this is a sizeable portion of your loci, see the \
+             --max-locus-width-in-read-lengths command line option\n",
+            counts.too_wide
         ));
     }
     if counts.too_many_reads != 0 {
