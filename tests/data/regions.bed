@@ -1,0 +1,12 @@
+chr1	1001	1024	2	12	homozygous
+chr1	3025	3054	3	10	heterozygous
+chr1	5055	5082	2	14	many_reads
+chr1	7083	7118	4	9	few_reads
+chr1	9119	9131	1	13	homopolymer
+chr1	11132	11167	6	6	hexamer
+chr1	13168	13199	4	8	flank_snp
+chr1	15200	15226	3	9	flank_deletion
+chr1	17227	17262	4	9	repetitive_flank
+chr1	19263	19297	5	7	pentamer
+chr1	21298	21345	4	12	interrupted
+chr1	23346	23465	2	60	too_long

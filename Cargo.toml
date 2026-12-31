@@ -1,0 +1,27 @@
+[package]
+name = "hipstr"
+version = "0.7.0"
+edition = "2021"
+rust-version = "1.87"
+description = "Rust port of HipSTR, which genotypes short tandem repeats from Illumina sequencing data"
+license = "GPL-2.0-only"
+
+[[bin]]
+name = "HipSTR"
+path = "src/main.rs"
+
+[dependencies]
+hts-sys = { version = "2.3", default-features = false, features = ["bzip2", "lzma", "libdeflate"] }
+libc = "0.2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+# The C++ program stops at the first failed assertion or uncaught exception, and nothing here recovers from a panic either
+panic = "abort"
+
+# Same optimizations as release, with integer overflow checks on, for the comparisons with the C++ program
+[profile.release-checked]
+inherits = "release"
+overflow-checks = true
+debug-assertions = true

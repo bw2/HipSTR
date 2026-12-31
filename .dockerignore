@@ -1,0 +1,5 @@
+# docker/Dockerfile only needs these files
+*
+!Cargo.toml
+!Cargo.lock
+!src

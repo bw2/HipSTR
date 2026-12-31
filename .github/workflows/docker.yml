@@ -1,0 +1,94 @@
+name: Docker Build
+
+# Builds docker/Dockerfile, and checks that the program in the image gives the same results as HipSTR v0.7 on the test data. On
+# a push to master (or a manual run on master), it also pushes the image to Docker Hub as weisburd/hipstr-bw2:latest (the same
+# image and tag as `make -C docker all`), and commits the resulting digest to docker/sha256.txt and to the docker image line at
+# the top of README.md. Until the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets exist, the image is built and checked but not
+# pushed.
+on:
+  push:
+    branches: [master]
+    paths: [src/**, Cargo.toml, Cargo.lock, .dockerignore, docker/**, .github/workflows/docker.yml]
+  pull_request:
+    branches: [master]
+    paths: [src/**, Cargo.toml, Cargo.lock, .dockerignore, docker/**, .github/workflows/docker.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A running push to master is never cancelled, since it publishes the image and records its digest
+concurrency:
+  group: docker-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      IMAGE: weisburd/hipstr-bw2:latest
+      # Secrets can't be used in a step's `if`, so whether to push is decided here
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Build image
+      run: |
+        make -C docker build
+        docker image ls "$IMAGE"
+
+    - name: Check the image
+      timeout-minutes: 10
+      run: docker run --rm -v "$GITHUB_WORKSPACE/tests:/tests:ro" "$IMAGE" bash /tests/check_image.sh
+
+    - name: Note that the Docker Hub push is skipped
+      if: env.PUBLISH != 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+      run: echo "::notice::The image was built and checked but not pushed, since the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets are not set"
+
+    - name: Log in to Docker Hub
+      if: env.PUBLISH == 'true'
+      uses: docker/login-action@v4
+      with:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    - name: Push to Docker Hub and record the digest
+      if: env.PUBLISH == 'true'
+      run: make -C docker push update_sha
+
+    - name: Commit the updated digest
+      if: env.PUBLISH == 'true'
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git add docker/sha256.txt README.md
+        if git diff --cached --quiet; then
+          echo "No digest change to commit"
+          exit 0
+        fi
+        git commit -m "Update docker image sha256 digest [skip ci]"
+        # If master moved during the build, rebase and keep this run's digest, which belongs to the newer image ("theirs" is the
+        # commit being replayed)
+        for attempt in 1 2 3; do
+          git push && exit 0
+          echo "Push attempt ${attempt} failed; rebasing onto the latest master and retrying."
+          git fetch origin master
+          git rebase -X theirs origin/master
+          sleep 5
+        done
+        echo "Failed to push the digest update after multiple attempts."
+        exit 1
+
+    # The str-analysis image copies HipSTR from the image just pushed, so it is rebuilt now. This needs the secret
+    # STR_ANALYSIS_DISPATCH_TOKEN, a personal access token with the "Actions: read and write" permission on
+    # broadinstitute/str-analysis (GITHUB_TOKEN cannot start workflows in another repository).
+    - name: Start the build of the str-analysis image
+      if: env.PUBLISH == 'true'
+      env:
+        GH_TOKEN: ${{ secrets.STR_ANALYSIS_DISPATCH_TOKEN }}
+      run: gh workflow run build_docker_images.yml -R broadinstitute/str-analysis -f image=docker_with_hipstr
